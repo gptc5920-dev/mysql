@@ -41,6 +41,5 @@ The app also supports MYSQL_HOST, MYSQL_PORT, MYSQL_USER, and MYSQL_DATABASE env
 
 IMPORTANT
 - Import database_setup.sql only into a fresh project database. It inserts the six records from your submitted SQLite database.
-- Do not delete crystals_sqlite_backup.db until you have confirmed the MySQL website works.
 - Keep XAMPP MySQL running while using the website.
 - If phpMyAdmin reports an error, send a screenshot of the message before trying random fixes.
