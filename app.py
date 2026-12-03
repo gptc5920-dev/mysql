@@ -3,7 +3,7 @@ import csv
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
 
-import Gomez
+import Saquin
 
 BG = "#f3f6fa"
 NAVY = "#112b3c"
@@ -165,7 +165,7 @@ class StudentHub(tk.Tk):
 
     def refresh(self):
         try:
-            self.students = Gomez.get_students()
+            self.students = Saquin.get_students()
             self.display()
         except Exception as error:
             messagebox.showerror("Database Error", str(error))
@@ -276,7 +276,7 @@ class StudentHub(tk.Tk):
             }
 
             try:
-                Gomez.save_student(
+                Saquin.save_student(
                     data,
                     student["id"] if student else None
                 )
@@ -339,7 +339,7 @@ class StudentHub(tk.Tk):
         ):
 
             try:
-                Gomez.delete_student(student_id)
+                Saquin.delete_student(student_id)
                 self.refresh()
 
             except Exception as error:
