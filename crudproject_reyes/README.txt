@@ -1,11 +1,3 @@
-CRYSTAL ENCYCLOPEDIA - MYSQL VERSION
-
-WHAT CHANGED
-- The website still uses Python Flask.
-- The database is now MySQL, managed through phpMyAdmin in XAMPP.
-- The original SQLite database is included as crystals_sqlite_backup.db for safekeeping.
-- database_setup.sql creates the MySQL database/table and imports the 6 existing stone records from your submitted project.
-
 STEP 1 - START XAMPP
 1. Open XAMPP Control Panel.
 2. Click Start beside Apache and MySQL.
