@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Stone Collection | Crystal Encyclopedia{% endblock %}
+{% block content %}
+<div class="page-heading">
+    <p class="eyebrow">THE GEMSTONE COMPENDIUM</p><h1>Gemstone Collection</h1>
+    <p>Search and explore the gemstones saved in the encyclopedia.</p>
+</div>
+<form class="search-form" method="GET" action="{{ url_for('stones') }}">
+    <input type="search" name="search" placeholder="Search by gemstone name or keyword..." value="{{ search }}">
+    <select name="category">
+        <option value="">All categories</option>
+        {% for item in categories %}
+        <option value="{{ item['category'] }}" {% if category == item['category'] %}selected{% endif %}>{{ item['category'] }}</option>
+        {% endfor %}
+    </select>
+    <button class="button" type="submit">Search</button>
+</form>
+<p class="result-count">{{ stones|length }} result(s) found</p>
+<div class="cards">
+{% for stone in stones %}
+    <article class="stone-card">
+        {% if stone.get('image_path') %}
+        <img class="stone-card-image" src="{{ url_for('static', filename='uploads/' ~ stone['image_path']) }}" alt="{{ stone['name'] }}">
+        {% else %}
+        <div class="gem-icon">◇</div>
+        {% endif %}
+        <span class="tag">{{ stone["category"] or "Stone" }}</span>
+        <h3>{{ stone["name"] }}</h3>
+        <p>{{ stone["definition"][:145] }}{% if stone["definition"]|length > 145 %}...{% endif %}</p>
+        <a href="{{ url_for('stone_detail', stone_id=stone['id']) }}">View details →</a>
+    </article>
+{% else %}
+    <div class="empty-state">No stones match your search. Try another keyword or add a new stone.</div>
+{% endfor %}
+</div>
+{% endblock %}

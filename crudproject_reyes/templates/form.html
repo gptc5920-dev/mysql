@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}{{ page_title }} | Gemstone Encyclopedia{% endblock %}
+{% block content %}
+<div class="page-heading"><p class="eyebrow">DATABASE MANAGEMENT</p><h1>{{ page_title }}</h1>
+<p>Fill in the information below. You can leave optional fields blank.</p></div>
+<form class="stone-form" method="POST" enctype="multipart/form-data">
+    <label>Stone name <span>*</span><input name="name" required value="{{ stone.get('name', '') }}" placeholder="Example: Amethyst"></label>
+    <label>Category<input name="category" value="{{ stone.get('category', '') }}" placeholder="Example: Quartz, Volcanic glass"></label>
+    <label class="full">Crystal photograph
+        <input type="file" name="image" accept=".jpg,.jpeg,.png,.webp,.gif,image/*">
+        <small class="help-text">Optional. JPG, PNG, WEBP, or GIF. Maximum size: 5 MB.</small>
+        {% if stone.get('image_path') %}
+        <span class="current-image-label">Current photograph:</span>
+        <img class="form-image-preview" src="{{ url_for('static', filename='uploads/' ~ stone['image_path']) }}" alt="Current {{ stone.get('name', 'stone') }} photograph">
+        <small class="help-text">Choose a new image only if you want to replace this one.</small>
+        {% endif %}
+    </label>
+    <label class="full">Definition <span>*</span><textarea name="definition" required rows="3" placeholder="What is this stone?">{{ stone.get('definition', '') }}</textarea></label>
+    <label class="full">Origin<textarea name="origin" rows="3" placeholder="Where is it commonly found?">{{ stone.get('origin', '') }}</textarea></label>
+    <label class="full">Appearance<textarea name="appearance" rows="2" placeholder="Describe its color, texture, and shape.">{{ stone.get('appearance', '') }}</textarea></label>
+    <label class="full">Common uses<textarea name="uses" rows="3" placeholder="Jewelry, tools, electronics, decoration, etc.">{{ stone.get('uses', '') }}</textarea></label>
+    <label class="full">Traditional meanings<textarea name="traditional_meanings" rows="3" placeholder="Beliefs or cultural associations, such as love, protection, or prosperity.">{{ stone.get('traditional_meanings', '') }}</textarea></label>
+    <label class="full">Fun fact<textarea name="fun_fact" rows="2" placeholder="Add an interesting fact.">{{ stone.get('fun_fact', '') }}</textarea></label>
+    <div class="form-actions full"><button class="button" type="submit">Save stone</button><a class="cancel-link" href="{{ url_for('stones') }}">Cancel</a></div>
+</form>
+{% endblock %}

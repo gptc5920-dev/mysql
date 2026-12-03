@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}{{ stone["name"] }} | Gemstone Encyclopedia{% endblock %}
+{% block content %}
+<a class="back-link" href="{{ url_for('stones') }}">← Back to collection</a>
+<section class="detail-hero">
+    {% if stone.get('image_path') %}
+    <img class="detail-image" src="{{ url_for('static', filename='uploads/' ~ stone['image_path']) }}" alt="{{ stone['name'] }}">
+    {% else %}
+    <div class="large-gem">◇</div>
+    {% endif %}
+    <div><span class="tag">{{ stone["category"] or "Gemstone" }}</span><h1>{{ stone["name"] }}</h1>
+    <p>{{ stone["definition"] }}</p></div>
+</section>
+<div class="detail-grid">
+    <section class="info-panel"><h2>🌍 Origin</h2><p>{{ stone["origin"] or "No origin information added yet." }}</p></section>
+    <section class="info-panel"><h2>✧ Appearance</h2><p>{{ stone["appearance"] or "No appearance information added yet." }}</p></section>
+    <section class="info-panel"><h2>🛠 Common Uses</h2><p>{{ stone["uses"] or "No uses added yet." }}</p></section>
+    <section class="info-panel"><h2>♡ Traditional Meanings</h2><p>{{ stone["traditional_meanings"] or "No traditional meanings added yet." }}</p><small>These are cultural or spiritual associations, not scientifically established effects.</small></section>
+    <section class="info-panel full"><h2>Did You Know?</h2><p>{{ stone["fun_fact"] or "No fun fact added yet." }}</p></section>
+</div>
+<div class="actions">
+    <a class="button" href="{{ url_for('edit_stone', stone_id=stone['id']) }}">Edit information</a>
+    <form method="POST" action="{{ url_for('delete_stone', stone_id=stone['id']) }}" onsubmit="return confirm('Are you sure you want to delete this gemstone?');">
+        <button class="button danger" type="submit">Delete Gemstone</button>
+    </form>
+</div>
+{% endblock %}
