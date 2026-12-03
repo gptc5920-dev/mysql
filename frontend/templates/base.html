@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}LabuyoStay | Dormitory & Boarding House Finder{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  {% block head %}{% endblock %}
+</head>
+<body>
+<header class="site-header">
+  <a class="brand" href="{{ url_for('index') }}"><span class="brand-mark">L</span><span>LabuyoStay<small>Dormitory & Boarding House Finder</small></span></a>
+  <button class="menu-toggle" onclick="document.querySelector('.nav-links').classList.toggle('open')">☰</button>
+  <nav class="nav-links">
+    <a href="{{ url_for('index') }}">Explore</a>
+    <a href="{{ url_for('map_view') }}">Map</a>
+    {% if current_user %}
+      <a href="{{ url_for('dashboard') }}">Dashboard</a>
+      <a href="{{ url_for('notifications') }}">Notifications {% if unread_count %}<span class="count">{{ unread_count }}</span>{% endif %}</a>
+      <span class="nav-user">{{ current_user.full_name }} · {{ current_user.role|title }}</span>
+      <form method="post" action="{{ url_for('logout') }}" class="inline-form"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="nav-logout">Log out</button></form>
+    {% else %}
+      <a href="{{ url_for('login') }}">Log in</a>
+      <a class="nav-cta" href="{{ url_for('register') }}">Create account</a>
+    {% endif %}
+  </nav>
+</header>
+<main class="page-shell">
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}<div class="flash-stack">{% for category,message in messages %}<div class="flash {{ category }}">{{ message }}<button onclick="this.parentElement.remove()">×</button></div>{% endfor %}</div>{% endif %}
+  {% endwith %}
+  {% block content %}{% endblock %}
+</main>
+<footer class="footer"><div><strong>LabuyoStay</strong><p>Find, compare, and reserve student accommodation.</p></div><span>Web-based capstone prototype · No online payments</span></footer>
+<script>
+  document.querySelectorAll('form[data-confirm]').forEach(form => form.addEventListener('submit', e => {
+    if (!confirm(form.dataset.confirm)) e.preventDefault();
+  }));
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

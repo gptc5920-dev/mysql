@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Accommodation Map | LabuyoStay{% endblock %}
+{% block head %}<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">{% endblock %}
+{% block content %}
+<div class="dashboard-head"><div><span class="eyebrow">LOCATION-BASED SEARCH</span><h1>Explore the map</h1><p class="muted">Select a marker to view accommodation details. Only listings with coordinates appear.</p></div><a class="button button-outline" href="{{ url_for('index') }}">List view</a></div>
+<div id="map" class="big-map"></div><p class="map-note">Map data © OpenStreetMap contributors. Route preview uses the public OSRM demo service and may be unavailable at times.</p>
+{% endblock %}
+{% block scripts %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const houses = {{ houses|tojson }};
+const map = L.map('map').setView([8.15,123.84], 10);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'&copy; OpenStreetMap contributors'}).addTo(map);
+let markers=[];
+houses.forEach(h=>{
+ const marker=L.marker([h.latitude,h.longitude]).addTo(map);
+ marker.bindPopup(`<b>${escapeHtml(h.name)}</b><br>${escapeHtml(h.address)}, ${escapeHtml(h.city)}<br>₱${Number(h.price).toFixed(2)} / month<br>${h.available_slots} slot(s)<br><a href="/house/${h.id}">View details</a><br><button onclick="routeTo(${h.latitude},${h.longitude})">Show route from map center</button>`);
+ markers.push(marker);
+});
+if(markers.length){const group=L.featureGroup(markers);map.fitBounds(group.getBounds().pad(0.2));}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+let routeLayer;
+async function routeTo(lat,lng){
+ const center=map.getCenter();
+ const url=`https://router.project-osrm.org/route/v1/driving/${center.lng},${center.lat};${lng},${lat}?overview=full&geometries=geojson`;
+ try{
+  const response=await fetch(url);const data=await response.json();
+  if(!data.routes||!data.routes.length){alert('Route is not available.');return;}
+  if(routeLayer)map.removeLayer(routeLayer);
+  routeLayer=L.geoJSON(data.routes[0].geometry,{style:{color:'#176b45',weight:5}}).addTo(map);
+  map.fitBounds(routeLayer.getBounds().pad(0.15));
+ }catch(e){alert('Could not load route. Check your internet connection.');}
+}
+</script>
+{% endblock %}

@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block title %}Notifications | LabuyoStay{% endblock %}
+{% block content %}
+<div class="dashboard-head"><div><span class="eyebrow">UPDATES</span><h1>Notifications</h1><p class="muted">Reservation and listing updates for your account.</p></div></div>
+<div class="notification-list">{% for n in items %}<article class="notification-card"><span class="notification-dot"></span><div><b>{{ n.title }}</b><p>{{ n.message }}</p><small>{{ n.created_at }}</small></div></article>{% else %}<div class="empty-state"><h3>No notifications yet</h3><p>Updates will appear here.</p></div>{% endfor %}</div>
+{% endblock %}

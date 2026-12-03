@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block title %}Create account | LabuyoStay{% endblock %}
+{% block content %}
+<div class="form-page"><form method="post" class="form-card"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><span class="eyebrow">JOIN LABUYOSTAY</span><h1>Create your account</h1><p class="muted">Register as a tenant or a boarding house owner.</p>
+<label>Full name<input name="full_name" required maxlength="100"></label><label>Email address<input type="email" name="email" required></label><label>Contact number<input name="phone" required maxlength="30"></label><label>Password <small>(at least 8 characters)</small><input type="password" name="password" minlength="8" required></label><label>Account type<select name="role" required><option value="tenant">Student / Tenant</option><option value="owner">Boarding House Owner</option></select></label><button class="button button-primary full-button">Create account</button><p class="form-foot">Already registered? <a href="{{ url_for('login') }}">Log in</a></p></form></div>
+{% endblock %}

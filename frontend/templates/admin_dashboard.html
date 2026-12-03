@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Administrator Dashboard | LabuyoStay{% endblock %}
+{% block content %}
+<div class="dashboard-head"><div><span class="eyebrow">SYSTEM ADMINISTRATION</span><h1>Administrator dashboard</h1><p class="muted">Monitor platform activity and review property listings.</p></div></div>
+<div class="stats-grid"><div class="stat-card"><small>Registered users</small><b>{{ stats.users }}</b></div><div class="stat-card"><small>All properties</small><b>{{ stats.houses }}</b></div><div class="stat-card"><small>Pending reviews</small><b>{{ stats.pending }}</b></div><div class="stat-card"><small>Reservations</small><b>{{ stats.reservations }}</b></div></div>
+<section class="section-block"><div class="section-heading"><div><h2>Listings awaiting approval</h2><p>Approve a listing to make it visible to tenants.</p></div></div>
+<div class="table-card"><div class="table-scroll"><table><thead><tr><th>Property</th><th>Owner</th><th>Location</th><th>Price/month</th><th>Capacity</th><th>Review</th></tr></thead><tbody>
+{% for h in pending_houses %}<tr><td><b>{{ h.name }}</b></td><td>{{ h.owner_name }}</td><td>{{ h.address }}, {{ h.city }}</td><td>₱{{ '%.2f'|format(h.price) }}</td><td>{{ h.capacity }}</td><td><div class="decision-actions"><form method="post" action="{{ url_for('review_house',house_id=h.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="status" value="Available"><button class="small-button approve-button">Approve</button></form><form method="post" action="{{ url_for('review_house',house_id=h.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="status" value="Rejected"><button class="small-button danger-button">Reject</button></form></div></td></tr>
+{% else %}<tr><td colspan="6" class="empty-cell">No listings are waiting for review.</td></tr>{% endfor %}
+</tbody></table></div></div></section>
+{% endblock %}

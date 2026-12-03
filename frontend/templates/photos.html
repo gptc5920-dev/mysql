@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}Manage Photos | LabuyoStay{% endblock %}
+{% block content %}
+<div class="dashboard-head"><div><span class="eyebrow">PROPERTY MEDIA</span><h1>Photos: {{ house.name }}</h1><p class="muted">Upload photos by facility category. Accepted formats: JPG, PNG, WEBP. Maximum 8 MB each.</p></div><a class="button button-outline" href="{{ url_for('dashboard') }}">Back to dashboard</a></div>
+<form method="post" enctype="multipart/form-data" class="form-card upload-card"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><label>Photo category<select name="category"><option>Room</option><option>Comfort Room</option><option>Shower Area</option><option>Kitchen</option><option>Front Yard</option><option>Backyard</option><option>Other Facilities</option></select></label><label>Select photos<input type="file" name="photos" accept=".jpg,.jpeg,.png,.webp" multiple required></label><button class="button button-primary">Upload photos</button></form>
+<div class="photo-admin-grid">{% for p in photos %}<div class="photo-admin-card"><img src="{{ url_for('static',filename='uploads/'+p.filename) }}" alt="{{ p.category }}"><div><b>{{ p.category }}</b><form method="post" action="{{ url_for('delete_photo',photo_id=p.id) }}" data-confirm="Delete this photo?"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="small-button danger-button">Delete</button></form></div></div>{% else %}<p class="muted">No photos uploaded yet.</p>{% endfor %}</div>
+{% endblock %}

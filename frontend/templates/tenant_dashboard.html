@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Tenant Dashboard | LabuyoStay{% endblock %}
+{% block content %}
+<div class="dashboard-head"><div><span class="eyebrow">TENANT SPACE</span><h1>My reservations</h1><p class="muted">Track the status of your accommodation requests.</p></div><a class="button button-primary" href="{{ url_for('index') }}">Find a boarding house</a></div>
+<div class="table-card"><div class="table-scroll"><table><thead><tr><th>Boarding house</th><th>Location</th><th>Date</th><th>Slots</th><th>Status</th><th>Action</th></tr></thead><tbody>
+{% for r in reservations %}<tr><td><b>{{ r.house_name }}</b></td><td>{{ r.address }}, {{ r.city }}</td><td>{{ r.reservation_date }}</td><td>{{ r.requested_slots }}</td><td><span class="status status-{{ r.status|lower }}">{{ r.status }}</span></td><td>{% if r.status in ['Pending','Approved'] %}<form method="post" action="{{ url_for('cancel_reservation',reservation_id=r.id) }}" data-confirm="Cancel this reservation?"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="small-button danger-button">Cancel</button></form>{% else %}—{% endif %}</td></tr>
+{% else %}<tr><td colspan="6" class="empty-cell">You have no reservations yet.</td></tr>{% endfor %}
+</tbody></table></div></div>
+{% endblock %}

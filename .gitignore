@@ -1,0 +1,8 @@
+__pycache__/
+*.py[cod]
+.env
+backend/database/*.db
+backend/database/*.db-shm
+backend/database/*.db-wal
+frontend/static/uploads/*
+!frontend/static/uploads/.gitkeep

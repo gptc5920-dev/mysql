@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block title %}Log in | LabuyoStay{% endblock %}
+{% block content %}
+<div class="auth-wrap"><section class="auth-intro"><span class="eyebrow">WELCOME BACK</span><h1>Your next stay is just a few clicks away.</h1><p>Log in to explore listings, manage your properties, or review reservations.</p></section>
+<form method="post" class="form-card auth-card"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><h2>Log in</h2><p class="muted">Enter your account details.</p><label>Email address<input type="email" name="email" required autocomplete="email"></label><label>Password<input type="password" name="password" required autocomplete="current-password"></label><button class="button button-primary full-button">Log in</button><p class="form-foot">Don't have an account? <a href="{{ url_for('register') }}">Create one</a></p><div class="demo-note"><b>Demo accounts</b><br>Admin: admin@labuyostay.local / Admin123!<br>Owner: owner@labuyostay.local / Owner123!<br>Tenant: tenant@labuyostay.local / Tenant123!</div></form></div>
+{% endblock %}

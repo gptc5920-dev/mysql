@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}{{ house.name }} | LabuyoStay{% endblock %}
+{% block content %}
+<div class="detail-top"><a class="text-link" href="{{ url_for('index') }}">← Back to listings</a><span class="status status-{{ house.status|lower }}">{{ house.status }}</span></div>
+<div class="detail-layout"><section>
+<div class="photo-gallery">{% for p in photos[:4] %}<div class="gallery-photo"><img src="{{ url_for('static',filename='uploads/'+p.filename) }}" alt="{{ p.category }}"><small>{{ p.category }}</small></div>{% else %}<div class="gallery-empty"><span>⌂</span><p>Photos will appear here when uploaded by the owner.</p></div>{% endfor %}</div>
+<div class="detail-content"><span class="eyebrow">{{ house.city }}</span><h1>{{ house.name }}</h1><p class="muted">⌖ {{ house.address }}, {{ house.city }}</p><div class="detail-facts"><div><small>Monthly price</small><b>₱{{ '%.2f'|format(house.price) }}</b></div><div><small>Capacity</small><b>{{ house.capacity }} persons</b></div><div><small>Available slots</small><b>{{ house.available_slots }}</b></div></div><h3>About this accommodation</h3><p class="long-copy">{{ house.description }}</p><h3>House rules and restrictions</h3><p>{{ house.restrictions or 'Not specified' }}</p><h3>Amenities and facilities</h3><p>{{ house.amenities or 'Not specified' }}</p><div class="detail-facts"><div><small>WiFi</small><b>{{ house.wifi }}</b></div><div><small>Utilities</small><b>{{ house.utilities }}</b></div></div>
+{% if house.latitude is not none and house.longitude is not none %}<h3>Location</h3><div id="detail-map" class="detail-map" data-lat="{{ house.latitude }}" data-lng="{{ house.longitude }}" data-name="{{ house.name|e }}"></div>{% endif %}
+</div></section>
+<aside class="booking-card"><span class="eyebrow">RESERVATION</span><div class="price-large">₱{{ '%.2f'|format(house.price) }}<small> / month</small></div><p class="muted">Contact the owner or send a reservation request.</p><div class="owner-contact"><b>Property owner</b><span>{{ house.owner_name }}</span><span>{{ house.owner_phone }}</span></div>
+{% if current_user and current_user.role == 'tenant' and house.status == 'Available' %}<form method="post" action="{{ url_for('reserve',house_id=house.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><label>Reservation / move-in date<input type="date" name="reservation_date" required></label><label>Number of slots<input type="number" name="requested_slots" min="1" max="{{ house.available_slots }}" value="1" required></label><label>Message to owner<textarea name="message" rows="3" placeholder="Optional message"></textarea></label><button class="button button-primary full-button" {% if house.available_slots < 1 %}disabled{% endif %}>Request reservation</button></form>
+{% elif not current_user %}<a class="button button-primary full-button" href="{{ url_for('login') }}">Log in to reserve</a>
+{% elif current_user.role != 'tenant' %}<p class="muted">Tenant accounts can submit reservation requests.</p>
+{% endif %}
+</aside></div>
+{% endblock %}
+{% block head %}<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">{% endblock %}
+{% block scripts %}<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script>
+const detailMap = document.getElementById('detail-map');
+if(detailMap){const lat=Number(detailMap.dataset.lat),lng=Number(detailMap.dataset.lng);const map=L.map(detailMap).setView([lat,lng],15);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'&copy; OpenStreetMap contributors'}).addTo(map);L.marker([lat,lng]).addTo(map).bindPopup(detailMap.dataset.name).openPopup();}
+</script>{% endblock %}
