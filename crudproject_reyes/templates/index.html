@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Home | Crystal Encyclopedia{% endblock %}
+{% block content %}
+<section class="hero">
+    <p class="eyebrow">EXPLORE THE WORLD OF GEMSTONES</p>
+    <h1>Discover the beauty and stories of crystals.</h1>
+    <p>Learn about different stones, where they form, what they look like, and how people use them.</p>
+    <a class="button" href="{{ url_for('stones') }}">Explore the collection</a>
+</section>
+<section class="stats">
+    <div class="stat"><strong>{{ total }}</strong><span>Available Gemstones</span></div>
+    <div class="stat"><strong>8</strong><span>Information fields per gemstone</span></div>
+    <div class="stat"><strong>✧</strong><span>Knowledge in every crystal</span></div>
+</section>
+<div class="section-heading">
+    <div><p class="eyebrow">RECENTLY ADDED</p><h2>Explore the collection</h2></div>
+    <a href="{{ url_for('stones') }}">View all →</a>
+</div>
+<div class="cards">
+{% for stone in recent %}
+    <article class="stone-card">
+        {% if stone.get('image_path') %}
+        <img class="stone-card-image" src="{{ url_for('static', filename='uploads/' ~ stone['image_path']) }}" alt="{{ stone['name'] }}">
+        {% else %}
+        <div class="gem-icon">◇</div>
+        {% endif %}
+        <span class="tag">{{ stone["category"] or "Stone" }}</span>
+        <h3>{{ stone["name"] }}</h3>
+        <p>{{ stone["definition"][:125] }}{% if stone["definition"]|length > 125 %}...{% endif %}</p>
+        <a href="{{ url_for('stone_detail', stone_id=stone['id']) }}">Read more →</a>
+    </article>
+{% else %}
+    <p>No stones have been added yet.</p>
+{% endfor %}
+</div>
+{% endblock %}
