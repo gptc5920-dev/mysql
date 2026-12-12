@@ -1,394 +1,355 @@
+from flask import Flask, render_template, request, redirect, url_for, flash, session
+from werkzeug.security import generate_password_hash, check_password_hash
+from functools import wraps
+import sqlite3
+from pathlib import Path
 
-import csv
-import tkinter as tk
-from tkinter import ttk, messagebox, filedialog
-
-import storage
-
-BG = "#f3f6fa"
-NAVY = "#112b3c"
-TEAL = "#007f75"
-WHITE = "#ffffff"
-
-PROGRAMS = ["BSIT", "BSAM", "BSIS"]
+app = Flask(__name__)
+app.secret_key = "change-this-secret-key-before-deployment"
+DATABASE = Path(__file__).with_name("expense_tracker.db")
 
 
-class StudentHub(tk.Tk):
+# Connect to the SQLite database.
+def get_db_connection():
+    connection = sqlite3.connect(DATABASE)
+    connection.row_factory = sqlite3.Row
+    connection.execute("PRAGMA foreign_keys = ON")
+    return connection
 
-    def __init__(self):
-        super().__init__()
 
-        self.title("StudentHub | CICT")
-        self.geometry("1100x700")
-        self.configure(bg=BG)
+# Create the three tables when the application first runs.
+def init_db():
+    connection = get_db_connection()
+    connection.executescript("""
+        CREATE TABLE IF NOT EXISTS users (
+            user_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            username TEXT NOT NULL UNIQUE,
+            password TEXT NOT NULL
+        );
 
-        self.students = []
+        CREATE TABLE IF NOT EXISTS categories (
+            category_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            category_name TEXT NOT NULL,
+            category_type TEXT NOT NULL CHECK(category_type IN ('Income', 'Expense')),
+            FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
+            UNIQUE(user_id, category_name, category_type)
+        );
 
-        self.create_widgets()
-        self.refresh()
+        CREATE TABLE IF NOT EXISTS transactions (
+            transaction_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            category_id INTEGER NOT NULL,
+            amount NUMERIC NOT NULL CHECK(amount > 0),
+            description TEXT NOT NULL,
+            transaction_date TEXT NOT NULL,
+            FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
+            FOREIGN KEY (category_id) REFERENCES categories(category_id)
+        );
+    """)
+    connection.commit()
+    connection.close()
 
-    def create_widgets(self):
 
-        header = tk.Frame(self, bg=NAVY, height=90)
-        header.pack(fill="x")
+# Require login before opening protected pages.
+def login_required(route_function):
+    @wraps(route_function)
+    def wrapper(*args, **kwargs):
+        if "user_id" not in session:
+            flash("Please log in first.", "error")
+            return redirect(url_for("login"))
+        return route_function(*args, **kwargs)
+    return wrapper
 
-        tk.Label(
-            header,
-            text="STUDENTHUB | CICT",
-            font=("Segoe UI", 22, "bold"),
-            fg=WHITE,
-            bg=NAVY
-        ).pack(side="left", padx=25, pady=25)
 
-        main = tk.Frame(self, bg=BG, padx=25, pady=20)
-        main.pack(fill="both", expand=True)
+# Add starter categories for a newly registered user.
+def add_default_categories(user_id):
+    defaults = [
+        ("Salary", "Income"),
+        ("Allowance", "Income"),
+        ("Food", "Expense"),
+        ("Transportation", "Expense"),
+        ("Bills", "Expense"),
+        ("School", "Expense"),
+        ("Others", "Expense")
+    ]
+    connection = get_db_connection()
+    connection.executemany(
+        "INSERT INTO categories (user_id, category_name, category_type) VALUES (?, ?, ?)",
+        [(user_id, name, kind) for name, kind in defaults]
+    )
+    connection.commit()
+    connection.close()
 
-        tk.Label(
-            main,
-            text="Student Records",
-            font=("Segoe UI", 22, "bold"),
-            bg=BG
-        ).pack(anchor="w")
 
-        tk.Label(
-            main,
-            text="BSIT • BSAM • BSIS | Department of CICT",
-            bg=BG,
-            fg="#65778a"
-        ).pack(anchor="w", pady=(5, 15))
+@app.route("/")
+def home():
+    if "user_id" in session:
+        return redirect(url_for("dashboard"))
+    return redirect(url_for("login"))
 
-        tools = tk.Frame(main, bg=BG)
-        tools.pack(fill="x", pady=10)
 
-        self.search = tk.StringVar()
-        self.search.trace_add("write", lambda *_: self.display())
+@app.route("/register", methods=["GET", "POST"])
+def register():
+    if request.method == "POST":
+        username = request.form.get("username", "").strip()
+        password = request.form.get("password", "")
 
-        ttk.Entry(
-            tools,
-            textvariable=self.search,
-            width=35
-        ).pack(side="left", padx=(0, 10))
+        if len(username) < 3:
+            flash("Username must contain at least 3 characters.", "error")
+            return render_template("register.html")
+        if len(password) < 6:
+            flash("Password must contain at least 6 characters.", "error")
+            return render_template("register.html")
 
-        self.program = tk.StringVar(value="All Programs")
-
-        ttk.Combobox(
-            tools,
-            textvariable=self.program,
-            values=["All Programs"] + PROGRAMS,
-            state="readonly",
-            width=18
-        ).pack(side="left", padx=5)
-
-        self.program.trace_add("write", lambda *_: self.display())
-
-        ttk.Button(
-            tools,
-            text="Refresh",
-            command=self.refresh
-        ).pack(side="right", padx=5)
-
-        ttk.Button(
-            tools,
-            text="Export CSV",
-            command=self.export
-        ).pack(side="right", padx=5)
-
-        columns = (
-            "id",
-            "name",
-            "email",
-            "department",
-            "program",
-            "amount"
-        )
-
-        self.table = ttk.Treeview(
-            main,
-            columns=columns,
-            show="headings",
-            height=16
-        )
-
-        headings = {
-            "id": "STUDENT ID",
-            "name": "STUDENT NAME",
-            "email": "EMAIL ADDRESS",
-            "department": "DEPARTMENT",
-            "program": "PROGRAM",
-            "amount": "CONTRIBUTION AMOUNT"
-        }
-
-        widths = {
-            "id": 90,
-            "name": 190,
-            "email": 220,
-            "department": 110,
-            "program": 100,
-            "amount": 170
-        }
-
-        for col in columns:
-            self.table.heading(col, text=headings[col])
-            self.table.column(col, width=widths[col], anchor="w")
-
-        self.table.pack(fill="both", expand=True, pady=10)
-
-        actions = tk.Frame(main, bg=BG)
-        actions.pack(fill="x", pady=10)
-
-        ttk.Button(
-            actions,
-            text="+ Add Student",
-            command=self.add_student
-        ).pack(side="left", padx=5)
-
-        ttk.Button(
-            actions,
-            text="Edit Student",
-            command=self.edit_student
-        ).pack(side="left", padx=5)
-
-        ttk.Button(
-            actions,
-            text="Delete Student",
-            command=self.delete_student
-        ).pack(side="left", padx=5)
-
-        self.total_label = tk.Label(
-            actions,
-            text="Total Students: 0",
-            font=("Segoe UI", 11, "bold"),
-            bg=BG
-        )
-
-        self.total_label.pack(side="right")
-
-    def refresh(self):
+        connection = get_db_connection()
         try:
-            self.students = storage.get_students()
-            self.display()
-        except Exception as error:
-            messagebox.showerror("Database Error", str(error))
-
-    def display(self):
-
-        self.table.delete(*self.table.get_children())
-
-        query = self.search.get().lower()
-        selected_program = self.program.get()
-
-        filtered = []
-
-        for student in self.students:
-
-            if selected_program != "All Programs":
-                if student["program"] != selected_program:
-                    continue
-
-            searchable = (
-                str(student["id"]) +
-                student["name"] +
-                student["email"] +
-                student["program"]
-            ).lower()
-
-            if query not in searchable:
-                continue
-
-            filtered.append(student)
-
-            self.table.insert(
-                "",
-                "end",
-                iid=str(student["id"]),
-                values=(
-                    student["id"],
-                    student["name"],
-                    student["email"],
-                    "CICT",
-                    student["program"],
-                    f"₱{float(student['contribution_amount']):,.2f}"
-                )
+            cursor = connection.execute(
+                "INSERT INTO users (username, password) VALUES (?, ?)",
+                (username, generate_password_hash(password))
             )
+            user_id = cursor.lastrowid
+            connection.commit()
+            add_default_categories(user_id)
+            flash("Account created. You can now log in.", "success")
+            return redirect(url_for("login"))
+        except sqlite3.IntegrityError:
+            flash("That username is already taken.", "error")
+        finally:
+            connection.close()
 
-        self.total_label.config(
-            text=f"Total Students: {len(filtered)}"
-        )
+    return render_template("register.html")
 
-    def student_form(self, title, student=None):
 
-        window = tk.Toplevel(self)
-        window.title(title)
-        window.geometry("400x400")
-        window.configure(bg=WHITE)
-        window.transient(self)
-        window.grab_set()
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    if request.method == "POST":
+        username = request.form.get("username", "").strip()
+        password = request.form.get("password", "")
+        connection = get_db_connection()
+        user = connection.execute(
+            "SELECT * FROM users WHERE username = ?", (username,)
+        ).fetchone()
+        connection.close()
 
-        fields = {}
+        if user and check_password_hash(user["password"], password):
+            session.clear()
+            session["user_id"] = user["user_id"]
+            session["username"] = user["username"]
+            return redirect(url_for("dashboard"))
 
-        values = {
-            "name": student["name"] if student else "",
-            "email": student["email"] if student else "",
-            "program": student["program"] if student else "BSIT",
-            "contribution_amount": (
-                str(student["contribution_amount"]) if student else ""
-            )
-        }
+        flash("Incorrect username or password.", "error")
 
-        for field, label in [
-            ("name", "Student Name"),
-            ("email", "Email Address"),
-            ("program", "Program"),
-            ("contribution_amount", "Contribution Amount (₱)")
-        ]:
+    return render_template("login.html")
 
-            tk.Label(
-                window,
-                text=label,
-                bg=WHITE,
-                font=("Segoe UI", 10, "bold")
-            ).pack(anchor="w", padx=30, pady=(12, 4))
 
-            variable = tk.StringVar(value=values[field])
+@app.route("/logout")
+def logout():
+    session.clear()
+    flash("You have logged out.", "success")
+    return redirect(url_for("login"))
 
-            if field == "program":
-                widget = ttk.Combobox(
-                    window,
-                    textvariable=variable,
-                    values=PROGRAMS,
-                    state="readonly"
-                )
-            else:
-                widget = ttk.Entry(
-                    window,
-                    textvariable=variable
-                )
 
-            widget.pack(fill="x", padx=30)
+@app.route("/dashboard")
+@login_required
+def dashboard():
+    user_id = session["user_id"]
+    connection = get_db_connection()
 
-            fields[field] = variable
+    totals = connection.execute("""
+        SELECT
+            COALESCE(SUM(CASE WHEN c.category_type = 'Income' THEN t.amount ELSE 0 END), 0) AS income,
+            COALESCE(SUM(CASE WHEN c.category_type = 'Expense' THEN t.amount ELSE 0 END), 0) AS expenses
+        FROM transactions t
+        JOIN categories c ON t.category_id = c.category_id
+        WHERE t.user_id = ?
+    """, (user_id,)).fetchone()
 
-        def save():
+    recent = connection.execute("""
+        SELECT t.*, c.category_name, c.category_type
+        FROM transactions t
+        JOIN categories c ON t.category_id = c.category_id
+        WHERE t.user_id = ?
+        ORDER BY t.transaction_date DESC, t.transaction_id DESC
+        LIMIT 5
+    """, (user_id,)).fetchall()
+    connection.close()
 
-            data = {
-                key: value.get()
-                for key, value in fields.items()
-            }
+    income = float(totals["income"])
+    expenses = float(totals["expenses"])
+    return render_template(
+        "dashboard.html",
+        income=income,
+        expenses=expenses,
+        balance=income - expenses,
+        recent=recent
+    )
 
+
+@app.route("/transactions")
+@login_required
+def transactions():
+    connection = get_db_connection()
+    rows = connection.execute("""
+        SELECT t.*, c.category_name, c.category_type
+        FROM transactions t
+        JOIN categories c ON t.category_id = c.category_id
+        WHERE t.user_id = ?
+        ORDER BY t.transaction_date DESC, t.transaction_id DESC
+    """, (session["user_id"],)).fetchall()
+    connection.close()
+    return render_template("transactions.html", transactions=rows)
+
+
+@app.route("/transactions/add", methods=["GET", "POST"])
+@login_required
+def add_transaction():
+    connection = get_db_connection()
+    categories = connection.execute(
+        "SELECT * FROM categories WHERE user_id = ? ORDER BY category_type, category_name",
+        (session["user_id"],)
+    ).fetchall()
+
+    if request.method == "POST":
+        category_id = request.form.get("category_id", type=int)
+        amount = request.form.get("amount", type=float)
+        description = request.form.get("description", "").strip()
+        transaction_date = request.form.get("transaction_date", "")
+
+        valid_category = connection.execute(
+            "SELECT category_id FROM categories WHERE category_id = ? AND user_id = ?",
+            (category_id, session["user_id"])
+        ).fetchone()
+
+        if not valid_category or amount is None or amount <= 0 or not description or not transaction_date:
+            flash("Please enter valid information. Amount must be greater than zero.", "error")
+        else:
+            connection.execute("""
+                INSERT INTO transactions (user_id, category_id, amount, description, transaction_date)
+                VALUES (?, ?, ?, ?, ?)
+            """, (session["user_id"], category_id, amount, description, transaction_date))
+            connection.commit()
+            connection.close()
+            flash("Transaction added successfully.", "success")
+            return redirect(url_for("transactions"))
+
+    connection.close()
+    return render_template("transaction_form.html", categories=categories, transaction=None, page_title="Add Transaction")
+
+
+@app.route("/transactions/edit/<int:transaction_id>", methods=["GET", "POST"])
+@login_required
+def edit_transaction(transaction_id):
+    connection = get_db_connection()
+    transaction = connection.execute(
+        "SELECT * FROM transactions WHERE transaction_id = ? AND user_id = ?",
+        (transaction_id, session["user_id"])
+    ).fetchone()
+
+    if transaction is None:
+        connection.close()
+        flash("Transaction not found.", "error")
+        return redirect(url_for("transactions"))
+
+    categories = connection.execute(
+        "SELECT * FROM categories WHERE user_id = ? ORDER BY category_type, category_name",
+        (session["user_id"],)
+    ).fetchall()
+
+    if request.method == "POST":
+        category_id = request.form.get("category_id", type=int)
+        amount = request.form.get("amount", type=float)
+        description = request.form.get("description", "").strip()
+        transaction_date = request.form.get("transaction_date", "")
+        valid_category = connection.execute(
+            "SELECT category_id FROM categories WHERE category_id = ? AND user_id = ?",
+            (category_id, session["user_id"])
+        ).fetchone()
+
+        if not valid_category or amount is None or amount <= 0 or not description or not transaction_date:
+            flash("Please enter valid information. Amount must be greater than zero.", "error")
+        else:
+            connection.execute("""
+                UPDATE transactions
+                SET category_id = ?, amount = ?, description = ?, transaction_date = ?
+                WHERE transaction_id = ? AND user_id = ?
+            """, (category_id, amount, description, transaction_date, transaction_id, session["user_id"]))
+            connection.commit()
+            connection.close()
+            flash("Transaction updated successfully.", "success")
+            return redirect(url_for("transactions"))
+
+    connection.close()
+    return render_template("transaction_form.html", categories=categories, transaction=transaction, page_title="Edit Transaction")
+
+
+@app.route("/transactions/delete/<int:transaction_id>", methods=["POST"])
+@login_required
+def delete_transaction(transaction_id):
+    connection = get_db_connection()
+    connection.execute(
+        "DELETE FROM transactions WHERE transaction_id = ? AND user_id = ?",
+        (transaction_id, session["user_id"])
+    )
+    connection.commit()
+    connection.close()
+    flash("Transaction deleted.", "success")
+    return redirect(url_for("transactions"))
+
+
+@app.route("/categories", methods=["GET", "POST"])
+@login_required
+def categories():
+    connection = get_db_connection()
+
+    if request.method == "POST":
+        name = request.form.get("category_name", "").strip()
+        kind = request.form.get("category_type", "")
+        if not name or kind not in ("Income", "Expense"):
+            flash("Enter a category name and choose a valid type.", "error")
+        else:
             try:
-                storage.save_student(
-                    data,
-                    student["id"] if student else None
+                connection.execute(
+                    "INSERT INTO categories (user_id, category_name, category_type) VALUES (?, ?, ?)",
+                    (session["user_id"], name, kind)
                 )
+                connection.commit()
+                flash("Category added.", "success")
+            except sqlite3.IntegrityError:
+                flash("That category already exists for this type.", "error")
 
-                messagebox.showinfo(
-                    "Success",
-                    "Student record saved successfully."
-                )
+    rows = connection.execute(
+        "SELECT * FROM categories WHERE user_id = ? ORDER BY category_type, category_name",
+        (session["user_id"],)
+    ).fetchall()
+    connection.close()
+    return render_template("categories.html", categories=rows)
 
-                window.destroy()
-                self.refresh()
 
-            except Exception as error:
-                messagebox.showerror("Error", str(error), parent=window)
+@app.route("/categories/delete/<int:category_id>", methods=["POST"])
+@login_required
+def delete_category(category_id):
+    connection = get_db_connection()
+    used = connection.execute(
+        "SELECT COUNT(*) AS total FROM transactions WHERE category_id = ? AND user_id = ?",
+        (category_id, session["user_id"])
+    ).fetchone()["total"]
 
-        ttk.Button(
-            window,
-            text="Save Student",
-            command=save
-        ).pack(pady=25)
-
-    def add_student(self):
-        self.student_form("Add Student")
-
-    def edit_student(self):
-
-        selected = self.table.selection()
-
-        if not selected:
-            messagebox.showwarning(
-                "Select Student",
-                "Please select a student first."
-            )
-            return
-
-        student_id = int(selected[0])
-
-        student = next(
-            s for s in self.students if s["id"] == student_id
+    if used:
+        flash("Cannot delete this category because it is used by a transaction.", "error")
+    else:
+        connection.execute(
+            "DELETE FROM categories WHERE category_id = ? AND user_id = ?",
+            (category_id, session["user_id"])
         )
+        connection.commit()
+        flash("Category deleted.", "success")
 
-        self.student_form("Edit Student", student)
+    connection.close()
+    return redirect(url_for("categories"))
 
-    def delete_student(self):
 
-        selected = self.table.selection()
-
-        if not selected:
-            messagebox.showwarning(
-                "Select Student",
-                "Please select a student first."
-            )
-            return
-
-        student_id = int(selected[0])
-
-        if messagebox.askyesno(
-            "Confirm Delete",
-            "Are you sure you want to delete this student?"
-        ):
-
-            try:
-                storage.delete_student(student_id)
-                self.refresh()
-
-            except Exception as error:
-                messagebox.showerror("Error", str(error))
-
-    def export(self):
-
-        if not self.students:
-            messagebox.showinfo("Export", "No student records available.")
-            return
-
-        path = filedialog.asksaveasfilename(
-            defaultextension=".csv",
-            filetypes=[("CSV Files", "*.csv")],
-            initialfile="CICT_Students.csv"
-        )
-
-        if not path:
-            return
-
-        try:
-            with open(path, "w", newline="", encoding="utf-8-sig") as file:
-
-                writer = csv.writer(file)
-
-                writer.writerow([
-                    "Student ID",
-                    "Student Name",
-                    "Email",
-                    "Department",
-                    "Program",
-                    "Contribution Amount"
-                ])
-
-                for student in self.students:
-                    writer.writerow([
-                        student["id"],
-                        student["name"],
-                        student["email"],
-                        "CICT",
-                        student["program"],
-                        student["contribution_amount"]
-                    ])
-
-            messagebox.showinfo("Export", "CSV exported successfully.")
-
-        except OSError as error:
-            messagebox.showerror("Export Error", str(error))
-
+init_db()
 
 if __name__ == "__main__":
-    StudentHub().mainloop()
+    app.run(debug=False)
